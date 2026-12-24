@@ -1,0 +1,340 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Merry Christmas, Praisy & Family</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin:0; width:100%; height:100%; overflow:hidden; background:#030914; font-family:Georgia,serif; }
+  body { background: radial-gradient(ellipse at 50% 45%, #102b2c 0%, #071522 48%, #020610 100%); }
+  canvas { display:block; }
+  #greeting {
+    position:fixed; z-index:3; top:clamp(20px,4vh,48px); left:0; width:100%;
+    text-align:center; pointer-events:none; padding:0 12px;
+    animation: appear 2s ease both;
+  }
+  .eyebrow { color:#e8c77b; letter-spacing:6px; font:600 10px/1.5 system-ui,sans-serif; }
+  h1 {
+    margin:7px 0 3px; font-size:clamp(32px,6vw,66px); font-weight:400;
+    color:#f9e8b5; letter-spacing:1px;
+    text-shadow:0 0 12px #dcae5b88, 0 0 35px #e9bd6c55;
+  }
+  h2 { margin:0; color:#f4dca6; font-size:clamp(19px,3vw,30px); font-weight:400; letter-spacing:3px; }
+  .wish { margin:10px 0 0; color:#c5d5d4; font:12px/1.5 system-ui,sans-serif; letter-spacing:1.6px; }
+  #controls { position:fixed; z-index:4; left:16px; bottom:16px; display:flex; gap:9px; }
+  button {
+    color:#f8e8bd; background:#10271fdd; border:1px solid #b99b5b88;
+    border-radius:999px; padding:10px 15px; font:13px system-ui,sans-serif;
+    cursor:pointer; backdrop-filter:blur(8px); transition:.2s;
+  }
+  button:hover { background:#1b3d30; transform:translateY(-2px); }
+  #hint { position:fixed; z-index:2; right:16px; bottom:20px; color:#c9d5d2a8; font:11px system-ui,sans-serif; }
+  @keyframes appear { from {opacity:0; transform:translateY(-12px)} to {opacity:1; transform:none} }
+  @media(max-width:600px) {
+    .eyebrow { letter-spacing:4px; }
+    .wish { font-size:10px; }
+    #hint { display:none; }
+  }
+</style>
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+} }
+</script>
+</head>
+<body>
+  <header id="greeting">
+    <div class="eyebrow">✦ FROM MITHUN ✦</div>
+    <h1>Merry Christmas</h1>
+    <h2>Praisy &amp; Family</h2>
+    <p class="wish">Wishing you joy, love and endless happiness</p>
+  </header>
+  <div id="controls"><button id="replay">🎄 Write it again</button></div>
+  <div id="hint">Drag to look around · Scroll to zoom</div>
+
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x030914);
+scene.fog = new THREE.FogExp2(0x030914, 0.025);
+
+const camera = new THREE.PerspectiveCamera(42, innerWidth/innerHeight, 0.1, 100);
+camera.position.set(0, 2.6, 12.8);
+
+const renderer = new THREE.WebGLRenderer({antialias:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.setSize(innerWidth, innerHeight);
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.15;
+document.body.appendChild(renderer.domElement);
+
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.target.set(0, 1.65, 0);
+controls.enableDamping = true;
+controls.autoRotate = true;
+controls.autoRotateSpeed = 0.45;
+controls.minDistance = 7;
+controls.maxDistance = 19;
+controls.maxPolarAngle = Math.PI * 0.82;
+
+const composer = new EffectComposer(renderer);
+composer.addPass(new RenderPass(scene,camera));
+const bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth,innerHeight), 0.85, 0.55, 0.2);
+composer.addPass(bloom);
+composer.addPass(new OutputPass());
+
+scene.add(new THREE.HemisphereLight(0xb8d9ff,0x18301f,1.5));
+const keyLight = new THREE.PointLight(0xffd28a, 85, 18);
+keyLight.position.set(2,5,5); scene.add(keyLight);
+const fillLight = new THREE.PointLight(0x4c9b91, 45, 16);
+fillLight.position.set(-4,2,-3); scene.add(fillLight);
+
+const TREE_H = 4.5, TREE_R = 2.05;
+const treeGroup = new THREE.Group(); scene.add(treeGroup);
+const greenMat = new THREE.MeshStandardMaterial({color:0x0d593b, roughness:.72, metalness:.08});
+const darkGreen = new THREE.MeshStandardMaterial({color:0x073d2c, roughness:.8});
+const trunkMat = new THREE.MeshStandardMaterial({color:0x684326, roughness:1});
+
+// Layered evergreen boughs make a full, stylised tree.
+const layers = 9;
+const treeParts = [];
+for(let i=0;i<layers;i++){
+  const y = 0.35 + i*0.43;
+  const radius = TREE_R*(1-i/layers)*0.98 + 0.12;
+  const height = 1.05 - i*0.045;
+  const geo = new THREE.ConeGeometry(radius,height,9,1);
+  const mesh = new THREE.Mesh(geo, i%2 ? greenMat : darkGreen);
+  mesh.position.y = y + height*0.34;
+  mesh.rotation.y = (i%2)*0.22;
+  mesh.scale.set(1,1,1);
+  mesh.userData.baseScale = mesh.scale.clone();
+  mesh.scale.setScalar(0.001);
+  treeGroup.add(mesh); treeParts.push(mesh);
+}
+const trunk = new THREE.Mesh(new THREE.CylinderGeometry(.13,.19,.8,9),trunkMat);
+trunk.position.y=.35; treeGroup.add(trunk); trunk.scale.set(1,.001,1);
+
+const ornaments = [];
+const ornamentColors = [0xffd166,0xd94343,0x4f9dff,0xf7e7bd,0xc56be8];
+for(let i=0;i<125;i++){
+  const t = Math.random();
+  const y = .55 + t*3.75;
+  const maxR = TREE_R*(1-t)+.08;
+  const a = i*2.399 + Math.random()*.35;
+  const r = maxR*(.72+Math.random()*.25);
+  const geo = new THREE.SphereGeometry(.035+Math.random()*.025,10,10);
+  const mat = new THREE.MeshStandardMaterial({
+    color:ornamentColors[i%ornamentColors.length], emissive:ornamentColors[i%ornamentColors.length],
+    emissiveIntensity:.55, metalness:.35, roughness:.25
+  });
+  const bulb = new THREE.Mesh(geo,mat);
+  bulb.position.set(Math.cos(a)*r,y,Math.sin(a)*r);
+  bulb.scale.setScalar(.001); bulb.userData.delay=5.2+Math.random()*2.2;
+  treeGroup.add(bulb); ornaments.push(bulb);
+}
+
+// A warm spiral string of tiny lights.
+const wirePoints=[];
+for(let i=0;i<=300;i++){
+  const t=i/300, y=.35+t*4.1, a=t*Math.PI*2*5.2, r=TREE_R*(1-t)+.06;
+  wirePoints.push(new THREE.Vector3(Math.cos(a)*r,y,Math.sin(a)*r));
+}
+const wire = new THREE.Mesh(
+  new THREE.TubeGeometry(new THREE.CatmullRomCurve3(wirePoints),500,.012,5,false),
+  new THREE.MeshStandardMaterial({color:0xc69b4a,metalness:.7,roughness:.35,emissive:0x68451a,emissiveIntensity:.45})
+);
+treeGroup.add(wire);
+wire.material.transparent=true; wire.material.opacity=0;
+
+const lightPoints = [];
+const lightColors = [];
+for(let i=0;i<190;i++){
+  const t=i/190, y=.4+t*4.05, a=t*Math.PI*2*5.2, r=TREE_R*(1-t)+.07;
+  lightPoints.push(Math.cos(a)*r,y,Math.sin(a)*r);
+  const c=new THREE.Color([0xffd166,0xfff0c2,0xff6b5f,0x7ed6a5][i%4]); lightColors.push(c.r,c.g,c.b);
+}
+const lpGeo=new THREE.BufferGeometry();
+lpGeo.setAttribute('position',new THREE.Float32BufferAttribute(lightPoints,3));
+lpGeo.setAttribute('color',new THREE.Float32BufferAttribute(lightColors,3));
+const bulbs=new THREE.Points(lpGeo,new THREE.PointsMaterial({size:.105,vertexColors:true,transparent:true,opacity:0,blending:THREE.AdditiveBlending,depthWrite:false}));
+treeGroup.add(bulbs);
+
+// Glowing topper star.
+const starShape = new THREE.Shape();
+for(let i=0;i<10;i++){
+  const a=Math.PI/2+i*Math.PI/5, r=i%2===0?.34:.15;
+  const x=Math.cos(a)*r,y=Math.sin(a)*r;
+  if(i===0) starShape.moveTo(x,y); else starShape.lineTo(x,y);
+}
+starShape.closePath();
+const star = new THREE.Mesh(new THREE.ExtrudeGeometry(starShape,{depth:.08,bevelEnabled:true,bevelSegments:2,steps:1,bevelSize:.035,bevelThickness:.025}),
+ new THREE.MeshStandardMaterial({color:0xffd36e,emissive:0xffa51f,emissiveIntensity:2.2,metalness:.45,roughness:.2}));
+star.position.set(0,4.95,0); star.scale.setScalar(.001); treeGroup.add(star);
+const starGlow = new THREE.PointLight(0xffc45c,0,5); starGlow.position.set(0,5.1,0); scene.add(starGlow);
+
+// Floating Christmas characters: Santa and a reindeer appear after the tree is decorated.
+function makeEmojiSprite(emoji, size=1) {
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = 256;
+  const ctx = canvas.getContext('2d');
+  ctx.font = '190px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.shadowColor = '#ffd98a';
+  ctx.shadowBlur = 24;
+  ctx.fillText(emoji, 128, 132);
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  const sprite = new THREE.Sprite(new THREE.SpriteMaterial({
+    map: texture, transparent: true, depthWrite: false, opacity: 0
+  }));
+  sprite.scale.set(size, size, 1);
+  scene.add(sprite);
+  return sprite;
+}
+const santaSprite = makeEmojiSprite('🎅', 1.05);
+const reindeerSprite = makeEmojiSprite('🦌', 1.12);
+santaSprite.position.set(-3.0, 2.7, 0.8);
+reindeerSprite.position.set(3.0, 2.55, 0.8);
+
+// Presents.\nconst gifts=[];
+const giftPalette=[[0x9d2337,0xf6d47b],[0x174d83,0xf3e8ce],[0x1b754b,0xe8bd55],[0x8a4e9e,0xffd27a],[0xc28a32,0x9d2337]];
+for(let i=0;i<5;i++){
+  const [paper,ribbon]=giftPalette[i], size=.42+(i%3)*.12, g=new THREE.Group();
+  const box=new THREE.Mesh(new THREE.BoxGeometry(size,size*.78,size),new THREE.MeshStandardMaterial({color:paper,roughness:.38,metalness:.12}));
+  g.add(box);
+  const m=new THREE.MeshStandardMaterial({color:ribbon,metalness:.5,roughness:.25});
+  const band1=new THREE.Mesh(new THREE.BoxGeometry(size*1.015,size*.8,size*.17),m);
+  const band2=new THREE.Mesh(new THREE.BoxGeometry(size*.17,size*.8,size*1.015),m);
+  g.add(band1,band2);
+  const bow1=new THREE.Mesh(new THREE.TorusGeometry(size*.13,size*.035,7,16,Math.PI*1.8),m);
+  bow1.position.y=size*.43; bow1.rotation.x=Math.PI/2; g.add(bow1);
+  const a=i/5*Math.PI*2;
+  g.userData.targetX=Math.cos(a)*1.35;
+  g.userData.targetZ=Math.sin(a)*1.2;
+  g.userData.targetY=size*.4;
+  g.position.set(g.userData.targetX, 5.2+i*.28, g.userData.targetZ);
+  g.rotation.set((Math.random()-.5)*.35, (Math.random()-.5)*.7, (Math.random()-.5)*.3);
+  g.scale.setScalar(1);
+  g.userData.delay=9.15+i*.32;
+  g.userData.landed=false;
+  scene.add(g); gifts.push(g);
+}
+
+// Ground platform.
+const platform=new THREE.Mesh(new THREE.CylinderGeometry(3.1,3.3,.18,64),new THREE.MeshStandardMaterial({color:0x102a25,roughness:.9}));
+platform.position.y=-.12; scene.add(platform);
+const rim=new THREE.Mesh(new THREE.TorusGeometry(2.95,.035,8,100),new THREE.MeshStandardMaterial({color:0xc49b52,metalness:.7,roughness:.3,emissive:0x52370e}));
+rim.rotation.x=Math.PI/2; rim.position.y=-.015; scene.add(rim);
+
+// Snow particle field.
+const SNOW=2200, snowPositions=new Float32Array(SNOW*3), snowSpeeds=new Float32Array(SNOW);
+for(let i=0;i<SNOW;i++){
+  snowPositions[i*3]=(Math.random()-.5)*22;
+  snowPositions[i*3+1]=Math.random()*12;
+  snowPositions[i*3+2]=(Math.random()-.5)*18;
+  snowSpeeds[i]=.45+Math.random()*.85;
+}
+const snowGeo=new THREE.BufferGeometry();
+snowGeo.setAttribute('position',new THREE.BufferAttribute(snowPositions,3));
+const snowMat=new THREE.PointsMaterial({color:0xe5f1ff,size:.045,transparent:true,opacity:.72,depthWrite:false});
+scene.add(new THREE.Points(snowGeo,snowMat));
+
+// Distant stars.
+const starPositions=[];
+for(let i=0;i<420;i++) starPositions.push((Math.random()-.5)*35,Math.random()*17-1,-7-Math.random()*12);
+const starGeo=new THREE.BufferGeometry(); starGeo.setAttribute('position',new THREE.Float32BufferAttribute(starPositions,3));
+scene.add(new THREE.Points(starGeo,new THREE.PointsMaterial({color:0xc9ddff,size:.025,transparent:true,opacity:.65})));
+
+// Replay animation.
+let startTime=performance.now();
+document.getElementById('replay').addEventListener('click',()=>{
+  startTime=performance.now();
+  santaSprite.material.opacity=0;
+  reindeerSprite.material.opacity=0;
+  gifts.forEach((g,i)=>{
+    g.position.y=5.2+i*.28;
+    g.rotation.set(0,0,0);
+    g.userData.landed=false;
+  });
+});
+const clock=new THREE.Clock();
+renderer.setAnimationLoop(()=>{
+  const dt=clock.getDelta(), t=(performance.now()-startTime)/1000;
+  // Stage 1: grow the bare tree first, from the bottom upward.
+  const trunkK=THREE.MathUtils.clamp(t/.55,0,1);
+  trunk.scale.y=1-Math.pow(1-trunkK,3);
+  treeParts.forEach((p,i)=>{
+    const delay=.45+i*.38, k=THREE.MathUtils.clamp((t-delay)/.58,0,1);
+    const eased=1-Math.pow(1-k,3);
+    p.scale.set(1,eased,1);
+    p.visible=k>0;
+  });
+  // Stage 2: after the tree is built, switch on the garland and twinkling lights.
+  const decorationStart=4.8;
+  const lightFade=THREE.MathUtils.clamp((t-decorationStart)/1.1,0,1);
+  wire.material.opacity=lightFade*.9;
+  bulbs.material.opacity=lightFade*.95;
+  ornaments.forEach((o,i)=>{
+    const k=THREE.MathUtils.clamp((t-o.userData.delay)/.4,0,1);
+    const s=1-Math.pow(1-k,3); o.scale.setScalar(s);
+    o.material.emissiveIntensity=.45+.35*Math.sin(t*3+i);
+  });
+  // Stage 3: star and festive characters arrive after the decorations.
+  const sk=THREE.MathUtils.clamp((t-8.0)/.8,0,1);
+  star.scale.setScalar(sk);
+  star.rotation.y=t*.45;
+  starGlow.intensity=sk*(5+Math.sin(t*3)*1.2);
+
+  const characterFade=THREE.MathUtils.clamp((t-8.25)/.8,0,1);
+  santaSprite.material.opacity=characterFade;
+  reindeerSprite.material.opacity=characterFade;
+  santaSprite.position.y=2.7+Math.sin(t*1.7)*.12;
+  reindeerSprite.position.y=2.55+Math.sin(t*1.7+1.2)*.12;
+  santaSprite.position.x=-3.0+Math.sin(t*.65)*.12;
+  reindeerSprite.position.x=3.0+Math.sin(t*.65+1)*.12;
+
+  // Stage 4: gifts drop in one by one and gently bounce when they land.
+  gifts.forEach(g=>{
+    const elapsed=t-g.userData.delay;
+    if(elapsed>0){
+      const fallDuration=.9;
+      const progress=THREE.MathUtils.clamp(elapsed/fallDuration,0,1);
+      const eased=1-Math.pow(1-progress,3);
+      const bounce=progress>=1 ? Math.abs(Math.sin((elapsed-fallDuration)*5))*.025*Math.exp(-(elapsed-fallDuration)*2.2) : 0;
+      g.position.y=THREE.MathUtils.lerp(5.2+g.userData.delay*.28,g.userData.targetY,eased)+bounce;
+      g.rotation.z=progress<1 ? Math.sin(elapsed*5)*.12*(1-progress) : 0;
+      if(progress>=1) g.userData.landed=true;
+    }
+  });
+  for(let i=0;i<SNOW;i++){
+    const j=i*3;
+    snowPositions[j+1]-=snowSpeeds[i]*dt;
+    snowPositions[j]+=.08*Math.sin(t*.7+i)*dt;
+    if(snowPositions[j+1]<-.5){
+      snowPositions[j+1]=11+Math.random()*2;
+      snowPositions[j]=(Math.random()-.5)*22;
+      snowPositions[j+2]=(Math.random()-.5)*18;
+    }
+  }
+  snowGeo.attributes.position.needsUpdate=true;
+  controls.update();
+  composer.render();
+});
+
+addEventListener('resize',()=>{
+  camera.aspect=innerWidth/innerHeight; camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth,innerHeight); composer.setSize(innerWidth,innerHeight);
+});
+</script>
+</body>
+</html>
